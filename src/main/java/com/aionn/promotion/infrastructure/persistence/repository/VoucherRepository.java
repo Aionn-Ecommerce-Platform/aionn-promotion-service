@@ -27,7 +27,7 @@ public interface VoucherRepository extends JpaRepository<VoucherEntity, String> 
     @Query("""
             SELECT v FROM VoucherEntity v
              WHERE v.merchantId = :merchantId
-               AND (:search IS NULL OR LOWER(v.voucherCode) LIKE LOWER(CONCAT('%', :search, '%')))
+               AND (CAST(:search AS string) IS NULL OR LOWER(v.voucherCode) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
                AND (:active IS NULL OR v.active = :active)
                AND (:minDiscount IS NULL OR v.discountAmount >= :minDiscount)
                AND (:maxDiscount IS NULL OR v.discountAmount < :maxDiscount)
