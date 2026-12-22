@@ -92,23 +92,31 @@ Secrets are supplied through environment variables (local `envs/promotion.env`; 
 
 ## Development
 
-Requires Java 21. Tests use JUnit 5, Spring slices, and shared test support.
+Requires Java 21 and a working Docker-compatible container runtime (`ServiceContextSmokeTest` starts PostgreSQL and Redis with Testcontainers). Tests use JUnit 5, Spring slices, and shared test support. The build resolves `com.aionn.platform:shared-*` artifacts from GitHub Packages or `mavenLocal`; set `GITHUB_ACTOR` and `GITHUB_TOKEN` (or Gradle properties `gpr.user`/`gpr.key`) before building a clean checkout, or install the shared artifacts to `mavenLocal`.
 
 ```bash
+chmod +x ./gradlew
 ./gradlew test
 ./gradlew bootRun
 ./gradlew bootJar
 ```
 
-Build and run the container image (the Dockerfile copies the already-built boot jar):
+Build and run the container image (the Dockerfile copies the already-built boot jar). The example joins the workspace Compose network `aionn_default` (project name `aionn`) so `postgres-promotion`, `redis`, `kafka`, and other service names resolve; start the Compose dependencies first and set the placeholder values locally:
 
 ```bash
+chmod +x ./gradlew
+export POSTGRES_PASSWORD='change-me'
+export REDIS_PASSWORD='redis'
 ./gradlew bootJar
 docker build -t aionn-promotion-service .
-docker run --rm -p 8087:8087 \
+docker run --rm -p 8087:8087 --network aionn_default \
   -e POSTGRES_HOST=postgres-promotion \
   -e POSTGRES_USER=aionn_promotion_app \
-  -e POSTGRES_PASSWORD=<secret> \
+  -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+  -e REDIS_HOST=redis \
+  -e REDIS_PASSWORD="$REDIS_PASSWORD" \
+  -e EUREKA_URL=http://aionn-discovery:8761/eureka/ \
+  -e SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092 \
   aionn-promotion-service
 ```
 
