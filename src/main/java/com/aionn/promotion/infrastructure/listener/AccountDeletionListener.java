@@ -32,7 +32,7 @@ public class AccountDeletionListener {
                         + "WHERE user_id = ? AND status = 'RESERVED' GROUP BY voucher_code) c "
                         + "WHERE v.voucher_code = c.voucher_code", userId);
         int claimed = jdbcTemplate.update("DELETE FROM user_vouchers WHERE user_id = ?", userId);
-        log.info("Account {} deleted: erased {} voucher claims and released slots on {} vouchers",
-                userId, claimed, releasedSlots);
+        log.info("Account deleted: erased {} voucher claims and released slots on {} vouchers",
+                claimed, releasedSlots);
     }
 }
