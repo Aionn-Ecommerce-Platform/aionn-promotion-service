@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -98,17 +98,17 @@ class VoucherPersistenceAdapterTest {
         VoucherEntity entity = mock(VoucherEntity.class);
         Voucher voucher = mock(Voucher.class);
         when(mapper.toDomain(entity)).thenReturn(voucher);
-        when(jpa.findByCampaignId(eq("C1"), any(Pageable.class))).thenReturn(List.of(entity));
-        when(jpa.findByCampaignIdAndType(eq("C1"), eq(VoucherType.ORDER_DISCOUNT), any(Pageable.class)))
+        when(jpa.findByCampaignId(eq("C1"), eq(PageRequest.of(0, 1)))).thenReturn(List.of(entity));
+        when(jpa.findByCampaignIdAndType(eq("C1"), eq(VoucherType.ORDER_DISCOUNT), eq(PageRequest.of(0, 5))))
                 .thenReturn(List.of(entity));
-        when(jpa.findByMerchantIdOrderByCreatedAtDesc(eq("M1"), any(Pageable.class))).thenReturn(List.of(entity));
-        when(jpa.findByMerchantIdAndType(eq("M1"), eq(VoucherType.FREE_SHIPPING), any(Pageable.class)))
+        when(jpa.findByMerchantIdOrderByCreatedAtDesc(eq("M1"), eq(PageRequest.of(0, 5)))).thenReturn(List.of(entity));
+        when(jpa.findByMerchantIdAndType(eq("M1"), eq(VoucherType.FREE_SHIPPING), eq(PageRequest.of(0, 5))))
                 .thenReturn(List.of(entity));
-        when(jpa.searchByMerchantId(eq("M1"), eq("sale"), eq(true), any(), any(), any(Pageable.class)))
+        when(jpa.searchByMerchantId(eq("M1"), eq("sale"), eq(true), eq(BigDecimal.ONE), eq(BigDecimal.TEN), eq(PageRequest.of(0, 5))))
                 .thenReturn(List.of(entity));
-        when(jpa.findAvailableByCampaignId(eq("C1"), eq(VoucherType.ORDER_DISCOUNT), eq(NOW), any(Pageable.class)))
+        when(jpa.findAvailableByCampaignId(eq("C1"), eq(VoucherType.ORDER_DISCOUNT), eq(NOW), eq(PageRequest.of(0, 5))))
                 .thenReturn(List.of(entity));
-        when(jpa.findAvailableByMerchantId(eq("M1"), eq(VoucherType.ORDER_DISCOUNT), eq(NOW), any(Pageable.class)))
+        when(jpa.findAvailableByMerchantId(eq("M1"), eq(VoucherType.ORDER_DISCOUNT), eq(NOW), eq(PageRequest.of(0, 5))))
                 .thenReturn(List.of(entity));
 
         assertThat(adapter.findByCampaignId("C1", 0)).containsExactly(voucher);
