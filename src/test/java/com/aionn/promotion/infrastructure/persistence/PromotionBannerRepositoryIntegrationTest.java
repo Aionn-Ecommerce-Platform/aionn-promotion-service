@@ -18,8 +18,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.aionn.promotion.infrastructure.persistence.entity.PromotionBannerEntity;
+import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.PageRequest;
 import java.time.Instant;
+import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -55,23 +57,40 @@ class PromotionBannerRepositoryIntegrationTest {
     private com.aionn.promotion.infrastructure.persistence.repository.JpaPromotionBannerRepository repository;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     void savesBannersAndUsesTheDisplayOrderSequenceOnMigratedPostgres() {
-        PromotionBannerEntity entity = PromotionBannerEntity.builder()
-                .bannerId("ban-1").title("Sale").imageUrl("https://img.example.test/1.png")
+        PromotionBannerEntity second = PromotionBannerEntity.builder()
+                .bannerId("ban-1").title("Second banner").imageUrl("https://img.example.test/1.png")
                 .imagePublicId("legacy/promotion/banners/1")
+                .displayOrder(2).active(true).version(0L).build();
+        PromotionBannerEntity first = PromotionBannerEntity.builder()
+                .bannerId("ban-2").title("First banner").imageUrl("https://img.example.test/2.png")
+                .imagePublicId("legacy/promotion/banners/2")
                 .displayOrder(1).active(true).version(0L).build();
+        PromotionBannerEntity inactive = PromotionBannerEntity.builder()
+                .bannerId("ban-3").title("Hidden banner").imageUrl("https://img.example.test/3.png")
+                .imagePublicId("legacy/promotion/banners/3")
+                .displayOrder(0).active(false).version(0L).build();
 
-        repository.saveAndFlush(entity);
+        repository.saveAllAndFlush(List.of(second, first, inactive));
+        entityManager.clear();
 
-        assertThat(repository.findById("ban-1")).isPresent();
+        PromotionBannerEntity reloaded = repository.findById("ban-1").orElseThrow();
+        assertThat(reloaded.getTitle()).isEqualTo("Second banner");
+        assertThat(reloaded.getImageUrl()).isEqualTo("https://img.example.test/1.png");
+        assertThat(reloaded.getImagePublicId()).isEqualTo("legacy/promotion/banners/1");
+        assertThat(reloaded.getDisplayOrder()).isEqualTo(2);
+        assertThat(reloaded.isActive()).isTrue();
         assertThat(repository.findAllActiveOrderByDisplayOrder(PageRequest.of(0, 10))
-                .getContent()).extracting(PromotionBannerEntity::getBannerId).containsExactly("ban-1");
-        int first = repository.nextDisplayOrder();
-        int second = repository.nextDisplayOrder();
-        assertThat(first).isPositive();
-        assertThat(second).isGreaterThan(first);
+                .getContent()).extracting(PromotionBannerEntity::getBannerId)
+                .containsExactly("ban-2", "ban-1");
+        int firstOrder = repository.nextDisplayOrder();
+        int secondOrder = repository.nextDisplayOrder();
+        assertThat(firstOrder).isPositive();
+        assertThat(secondOrder).isGreaterThan(firstOrder);
     }
 
     @Test
