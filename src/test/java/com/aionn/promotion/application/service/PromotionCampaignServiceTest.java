@@ -170,6 +170,38 @@ class PromotionCampaignServiceTest {
     }
 
     @Test
+    void issueVoucherPersistsMinOrderValue() {
+        when(promotionCampaignPersistencePort.findById("camp-1")).thenReturn(Optional.of(draft()));
+        when(voucherPersistencePort.findByCode("V-MIN")).thenReturn(Optional.empty());
+        when(voucherPersistencePort.save(any(Voucher.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service().issueVoucher(new CampaignCommands.IssueVoucher(
+                "camp-1", "V-MIN", new BigDecimal("50000"), "VND", new BigDecimal("300000"),
+                100, null, null, null));
+
+        org.mockito.ArgumentCaptor<Voucher> captor = org.mockito.ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherPersistencePort).save(captor.capture());
+        assertThat(captor.getValue().getMinOrderValue()).isEqualByComparingTo("300000");
+    }
+
+    @Test
+    void issueVoucherRejectsNegativeMinOrderValue() {
+        when(promotionCampaignPersistencePort.findById("camp-1")).thenReturn(Optional.of(draft()));
+        when(voucherPersistencePort.findByCode("V-NEG")).thenReturn(Optional.empty());
+
+        PromotionCampaignService service = service();
+        CampaignCommands.IssueVoucher command = new CampaignCommands.IssueVoucher(
+                "camp-1", "V-NEG", new BigDecimal("50000"), "VND", new BigDecimal("-1"),
+                100, null, null, null);
+
+        assertThatThrownBy(() -> service.issueVoucher(command))
+                .isInstanceOf(PromotionException.class)
+                .hasFieldOrPropertyWithValue("errorCode", PromotionErrorCode.INVALID_ARGUMENT.getCode());
+        verify(voucherPersistencePort, never()).save(any());
+    }
+
+    @Test
     void issueVoucherRejectsDuplicateCode() {
         when(promotionCampaignPersistencePort.findById("camp-1")).thenReturn(Optional.of(draft()));
         when(voucherPersistencePort.findByCode("V-1")).thenReturn(Optional.of(

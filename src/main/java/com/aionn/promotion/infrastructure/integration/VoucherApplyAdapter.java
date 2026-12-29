@@ -30,6 +30,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class VoucherApplyAdapter implements VoucherApplyPort {
 
+    static final String MIN_ORDER_NOT_MET = "voucher-min-order-not-met";
+
     private final VoucherPersistencePort voucherPersistencePort;
     private final UserVoucherPersistencePort userVoucherPersistencePort;
     private final PromotionCampaignPersistencePort promotionCampaignPersistencePort;
@@ -83,6 +85,10 @@ public class VoucherApplyAdapter implements VoucherApplyPort {
                     return new Discount(BigDecimal.ZERO, currency, false, "campaign-condition-not-met");
                 }
             }
+        }
+        // Voucher-level minimum; together with the campaign check above the stricter one wins.
+        if (!voucher.meetsMinimum(lineSubtotal == null ? BigDecimal.ZERO : lineSubtotal)) {
+            return new Discount(BigDecimal.ZERO, currency, false, MIN_ORDER_NOT_MET);
         }
 
         if (uv != null) {
@@ -172,6 +178,10 @@ public class VoucherApplyAdapter implements VoucherApplyPort {
                     return new Discount(BigDecimal.ZERO, currency, false, "campaign-condition-not-met");
                 }
             }
+        }
+        // Voucher-level minimum; together with the campaign check above the stricter one wins.
+        if (!voucher.meetsMinimum(lineSubtotal)) {
+            return new Discount(BigDecimal.ZERO, currency, false, MIN_ORDER_NOT_MET);
         }
 
         // Check if user already claimed this voucher

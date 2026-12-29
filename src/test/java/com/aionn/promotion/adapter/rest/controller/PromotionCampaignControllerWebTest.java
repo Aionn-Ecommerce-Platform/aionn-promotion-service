@@ -235,6 +235,50 @@ class PromotionCampaignControllerWebTest {
         }
 
         @Test
+        void issueVoucherPassesMinOrderValueToCommand() throws Exception {
+                when(issueCampaignVoucherInputPort.execute(any(CampaignCommands.IssueVoucher.class)))
+                                .thenReturn(voucherSample("V-MIN"));
+
+                mockMvc.perform(post("/api/v1/promotions/campaigns/camp-1/vouchers")
+                                .contentType(APPLICATION_JSON)
+                                .content("""
+                                                {
+                                                  "voucherCode": "V-MIN",
+                                                  "discountAmount": 50000,
+                                                  "currency": "VND",
+                                                  "minOrderValue": 300000,
+                                                  "usageLimit": 100
+                                                }
+                                                """))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.data.minOrderValue").value(199000));
+
+                org.mockito.ArgumentCaptor<CampaignCommands.IssueVoucher> captor =
+                                org.mockito.ArgumentCaptor.forClass(CampaignCommands.IssueVoucher.class);
+                verify(issueCampaignVoucherInputPort).execute(captor.capture());
+                org.assertj.core.api.Assertions.assertThat(captor.getValue().minOrderValue())
+                                .isEqualByComparingTo("300000");
+                org.assertj.core.api.Assertions.assertThat(captor.getValue().campaignId()).isEqualTo("camp-1");
+        }
+
+        @Test
+        void issueVoucherRejectsNegativeMinOrderValue() throws Exception {
+                mockMvc.perform(post("/api/v1/promotions/campaigns/camp-1/vouchers")
+                                .contentType(APPLICATION_JSON)
+                                .content("""
+                                                {
+                                                  "voucherCode": "V-NEG",
+                                                  "discountAmount": 50000,
+                                                  "currency": "VND",
+                                                  "minOrderValue": -1,
+                                                  "usageLimit": 100
+                                                }
+                                                """))
+                                .andExpect(status().isBadRequest());
+                org.mockito.Mockito.verifyNoInteractions(issueCampaignVoucherInputPort);
+        }
+
+        @Test
         void getReturnsCampaign() throws Exception {
                 when(getCampaignInputPort.execute("camp-1")).thenReturn(sample("camp-1", "SCHEDULED"));
 

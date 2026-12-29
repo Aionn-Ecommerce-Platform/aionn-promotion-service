@@ -46,14 +46,22 @@ public final class CampaignCommands {
                         String voucherCode,
                         BigDecimal discountAmount,
                         String currency,
+                        BigDecimal minOrderValue,
                         int usageLimit,
                         Instant validFrom,
                         Instant validUntil,
                         VoucherType type) implements Command {
                 public IssueVoucher(String campaignId, String voucherCode, BigDecimal discountAmount,
                         String currency, int usageLimit, Instant validFrom, Instant validUntil) {
-                    this(campaignId, voucherCode, discountAmount, currency, usageLimit, validFrom, validUntil,
-                            VoucherType.ORDER_DISCOUNT);
+                    this(campaignId, voucherCode, discountAmount, currency, null, usageLimit, validFrom,
+                            validUntil, VoucherType.ORDER_DISCOUNT);
+                }
+
+                public IssueVoucher(String campaignId, String voucherCode, BigDecimal discountAmount,
+                        String currency, int usageLimit, Instant validFrom, Instant validUntil,
+                        VoucherType type) {
+                    this(campaignId, voucherCode, discountAmount, currency, null, usageLimit, validFrom,
+                            validUntil, type);
                 }
         }
 }
