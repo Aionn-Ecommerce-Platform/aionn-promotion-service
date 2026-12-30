@@ -95,7 +95,7 @@ public class PromotionCampaignService {
                     "Voucher currency must match the campaign budget currency");
         }
         Voucher v = Voucher.issue(command.voucherCode(), campaign.getCampaignId(), command.type(),
-                discount, command.usageLimit(), command.validFrom(), command.validUntil(), clock);
+                discount, command.minOrderValue(), command.usageLimit(), command.validFrom(), command.validUntil(), clock);
         Voucher saved;
         try {
             saved = voucherPersistencePort.save(v);

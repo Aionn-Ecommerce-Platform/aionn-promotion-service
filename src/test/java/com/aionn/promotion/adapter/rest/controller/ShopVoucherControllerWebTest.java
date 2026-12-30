@@ -135,6 +135,48 @@ class ShopVoucherControllerWebTest {
     }
 
     @Test
+    void issuePassesMinOrderValueToCommandAndReturnsIt() throws Exception {
+        when(issueShopVoucherInputPort.execute(any(VoucherCommands.IssueShopVoucher.class)))
+                .thenReturn(sample("SHOPMIN"));
+
+        mockMvc.perform(post("/api/v1/promotions/shop-vouchers")
+                .contentType(APPLICATION_JSON)
+                .content("""
+                        {
+                          "voucherCode": "SHOPMIN",
+                          "discountAmount": 30000,
+                          "currency": "VND",
+                          "minOrderValue": 99000,
+                          "usageLimit": 20
+                        }
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.minOrderValue").value(99000));
+
+        ArgumentCaptor<VoucherCommands.IssueShopVoucher> captor = ArgumentCaptor
+                .forClass(VoucherCommands.IssueShopVoucher.class);
+        verify(issueShopVoucherInputPort).execute(captor.capture());
+        assertThat(captor.getValue().minOrderValue()).isEqualByComparingTo("99000");
+    }
+
+    @Test
+    void issueRejectsNegativeMinOrderValue() throws Exception {
+        mockMvc.perform(post("/api/v1/promotions/shop-vouchers")
+                .contentType(APPLICATION_JSON)
+                .content("""
+                        {
+                          "voucherCode": "SHOPNEG",
+                          "discountAmount": 30000,
+                          "currency": "VND",
+                          "minOrderValue": -1,
+                          "usageLimit": 20
+                        }
+                        """))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(issueShopVoucherInputPort);
+    }
+
+    @Test
     void issueRejectsMissingVoucherCode() throws Exception {
         mockMvc.perform(post("/api/v1/promotions/shop-vouchers")
                 .contentType(APPLICATION_JSON)

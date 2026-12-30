@@ -203,6 +203,56 @@ class VoucherApplyAdapterTest {
     }
 
     @Test
+    void applyAndPreviewEnforceVoucherLevelMinimumOrderValue() {
+        Voucher voucher = Voucher.issueForShop("SHOPMIN", "merchant-1",
+                com.aionn.promotion.domain.valueobject.VoucherType.ORDER_DISCOUNT,
+                Money.of(BigDecimal.TEN, "VND"), BigDecimal.valueOf(200), 5,
+                CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(3600), CLOCK);
+        when(voucherPersistencePort.lockByCode("SHOPMIN")).thenReturn(Optional.of(voucher));
+        when(voucherPersistencePort.findByCode("SHOPMIN")).thenReturn(Optional.of(voucher));
+        when(userVoucherPersistencePort.findByUserAndCode("user-1", "SHOPMIN")).thenReturn(Optional.empty());
+
+        var belowPreview = adapter.preview("user-1", "merchant-1", "SHOPMIN", null,
+                BigDecimal.valueOf(199), "VND", List.of());
+        assertThat(belowPreview.applied()).isFalse();
+        assertThat(belowPreview.reason()).isEqualTo("voucher-min-order-not-met");
+
+        var belowApply = adapter.apply("user-1", "merchant-1", "SHOPMIN", "order-1",
+                BigDecimal.valueOf(199), "VND", List.of());
+        assertThat(belowApply.applied()).isFalse();
+        assertThat(belowApply.reason()).isEqualTo("voucher-min-order-not-met");
+        assertThat(voucher.getUsedCount()).isZero();
+        verify(userVoucherPersistencePort, never()).save(any());
+
+        var atMinimumPreview = adapter.preview("user-1", "merchant-1", "SHOPMIN", null,
+                BigDecimal.valueOf(200), "VND", List.of());
+        assertThat(atMinimumPreview.applied()).isTrue();
+    }
+
+    @Test
+    void applyEnforcesTheStricterOfVoucherAndCampaignMinimums() {
+        Voucher voucher = Voucher.issue("CAMPANDVOUCHER", "campaign-1",
+                com.aionn.promotion.domain.valueobject.VoucherType.ORDER_DISCOUNT,
+                Money.of(BigDecimal.TEN, "VND"), BigDecimal.valueOf(300), 5,
+                CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(3600), CLOCK);
+        PromotionCampaign campaign = runningCampaignWithMin(BigDecimal.valueOf(100));
+        when(voucherPersistencePort.lockByCode("CAMPANDVOUCHER")).thenReturn(Optional.of(voucher));
+        when(promotionCampaignPersistencePort.findByIdForUpdate("campaign-1")).thenReturn(Optional.of(campaign));
+
+        var belowVoucherMinimum = adapter.apply("user-1", "merchant-1", "CAMPANDVOUCHER", "order-1",
+                BigDecimal.valueOf(299), "VND", List.of());
+        assertThat(belowVoucherMinimum.applied()).isFalse();
+        assertThat(belowVoucherMinimum.reason()).isEqualTo("voucher-min-order-not-met");
+
+        var belowCampaignMinimum = adapter.apply("user-1", "merchant-1", "CAMPANDVOUCHER", "order-1",
+                BigDecimal.valueOf(99), "VND", List.of());
+        assertThat(belowCampaignMinimum.applied()).isFalse();
+        assertThat(belowCampaignMinimum.reason()).isEqualTo("campaign-condition-not-met");
+        assertThat(voucher.getUsedCount()).isZero();
+        verify(userVoucherPersistencePort, never()).save(any());
+    }
+
+    @Test
     void describeClassifiesPlatformShopAndFreeShippingVouchers() {
         Voucher platform = Voucher.issue("PLAT10", null, Money.of(BigDecimal.TEN, "VND"),
                 5, CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(3600), CLOCK);
@@ -242,6 +292,17 @@ class VoucherApplyAdapterTest {
                 Money.of(BigDecimal.valueOf(1_000), "VND"),
                 CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(3600), "admin-1", CLOCK);
         campaign.configureCondition(new PromotionCondition(BigDecimal.ZERO, categoryIds, null, null), CLOCK);
+        campaign.activate(CLOCK);
+        campaign.pullEvents();
+        return campaign;
+    }
+
+    private static PromotionCampaign runningCampaignWithMin(BigDecimal minOrderValue) {
+        PromotionCampaign campaign = PromotionCampaign.create(
+                "campaign-1", "Minimum campaign", CampaignType.DISCOUNT,
+                Money.of(BigDecimal.valueOf(1_000), "VND"),
+                CLOCK.instant().minusSeconds(60), CLOCK.instant().plusSeconds(3600), "admin-1", CLOCK);
+        campaign.configureCondition(new PromotionCondition(minOrderValue, List.of(), null, null), CLOCK);
         campaign.activate(CLOCK);
         campaign.pullEvents();
         return campaign;

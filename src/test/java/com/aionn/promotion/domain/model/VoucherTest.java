@@ -95,6 +95,41 @@ class VoucherTest {
     }
 
     @Test
+    void issueKeepsMinOrderValueAndEnforcesIt() {
+        Voucher voucher = Voucher.issue("V-MIN", "CAMP_1", VoucherType.ORDER_DISCOUNT, DISCOUNT,
+                BigDecimal.valueOf(300_000), 10, null, null, CLOCK);
+
+        assertThat(voucher.getMinOrderValue()).isEqualByComparingTo("300000");
+        assertThat(voucher.meetsMinimum(BigDecimal.valueOf(299_999))).isFalse();
+        assertThat(voucher.meetsMinimum(BigDecimal.valueOf(300_000))).isTrue();
+        assertThat(voucher.meetsMinimum(null)).isFalse();
+    }
+
+    @Test
+    void issueAcceptsZeroMinOrderValue() {
+        Voucher voucher = Voucher.issue("V-ZERO", "CAMP_1", VoucherType.ORDER_DISCOUNT, DISCOUNT,
+                BigDecimal.ZERO, 10, null, null, CLOCK);
+
+        assertThat(voucher.meetsMinimum(BigDecimal.ONE)).isTrue();
+    }
+
+    @Test
+    void issueRejectsNegativeMinOrderValue() {
+        assertThatThrownBy(() -> Voucher.issue("V-NEG", "CAMP_1", VoucherType.ORDER_DISCOUNT, DISCOUNT,
+                BigDecimal.valueOf(-1), 10, null, null, CLOCK))
+                .isInstanceOf(PromotionException.class)
+                .hasFieldOrPropertyWithValue("errorCode", PromotionErrorCode.INVALID_ARGUMENT.getCode());
+    }
+
+    @Test
+    void issueForShopRejectsNegativeMinOrderValue() {
+        assertThatThrownBy(() -> Voucher.issueForShop("V-NEG", "MERCHANT_1", VoucherType.ORDER_DISCOUNT,
+                DISCOUNT, BigDecimal.valueOf(-1), 10, null, null, CLOCK))
+                .isInstanceOf(PromotionException.class)
+                .hasFieldOrPropertyWithValue("errorCode", PromotionErrorCode.INVALID_ARGUMENT.getCode());
+    }
+
+    @Test
     void isValidNowHandlesOpenEndedWindows() {
         Voucher open = platform(10, null, null);
 

@@ -96,6 +96,7 @@ public class Voucher extends AggregateRoot {
         Guard.require(validUntil == null || validFrom == null || validFrom.isBefore(validUntil),
                 () -> new PromotionException(PromotionErrorCode.INVALID_ARGUMENT,
                         "validFrom must be before validUntil"));
+        requireNonNegativeMinOrderValue(minOrderValue);
         Instant now = clock.instant();
         Voucher v = new Voucher(voucherCode, campaignId, VoucherScope.PLATFORM, null,
                 type == null ? VoucherType.ORDER_DISCOUNT : type, discountAmount, minOrderValue, usageLimit, 0, 0,
@@ -132,6 +133,7 @@ public class Voucher extends AggregateRoot {
         Guard.require(validUntil == null || validFrom == null || validFrom.isBefore(validUntil),
                 () -> new PromotionException(PromotionErrorCode.INVALID_ARGUMENT,
                         "validFrom must be before validUntil"));
+        requireNonNegativeMinOrderValue(minOrderValue);
         Instant now = clock.instant();
         Voucher voucher = new Voucher(voucherCode, null, VoucherScope.SHOP, merchantId,
                 type == null ? VoucherType.ORDER_DISCOUNT : type, discountAmount, minOrderValue,
@@ -141,7 +143,15 @@ public class Voucher extends AggregateRoot {
         return voucher;
     }
 
+    private static void requireNonNegativeMinOrderValue(java.math.BigDecimal minOrderValue) {
+        Guard.require(minOrderValue == null || minOrderValue.signum() >= 0,
+                () -> new PromotionException(PromotionErrorCode.INVALID_ARGUMENT,
+                        "minOrderValue must be >= 0"));
+    }
 
+    /**
+     * Voucher-level minimum order value, expressed in the voucher's discount currency.
+     */
     public boolean meetsMinimum(java.math.BigDecimal orderValue) {
         if (minOrderValue == null || minOrderValue.signum() <= 0) {
             return true;
